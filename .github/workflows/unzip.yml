@@ -1,0 +1,35 @@
+name: Unzip site
+on:
+  push:
+    paths:
+      - 'row109-site.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract ZIP to repo root
+        run: |
+          set -e
+          if [ ! -f row109-site.zip ]; then echo "zip missing"; exit 0; fi
+          mkdir -p /tmp/extract
+          unzip -o row109-site.zip -d /tmp/extract
+          # If zip contains a single top folder with index.html, flatten it
+          TOP=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d | head -1)
+          COUNT=$(find /tmp/extract -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$COUNT" = "1" ] && [ -n "$TOP" ] && [ -f "$TOP/index.html" ]; then
+            cp -a "$TOP"/. .
+          else
+            cp -a /tmp/extract/. .
+          fi
+          rm -f row109-site.zip
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract site files to root"
+          git push
